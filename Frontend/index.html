@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ApexCore Enterprise ATM</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            --glass-bg: rgba(255, 255, 255, 0.06);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --accent-blue: #38bdf8;
+            --accent-green: #4ade80;
+            --accent-red: #f87171;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* --- AUTH SCREEN --- */
+        #auth-container { width: 400px; padding: 40px; text-align: center; }
+        .auth-title { font-size: 1.8rem; margin-bottom: 8px; font-weight: 600; color: var(--text-main); }
+        .auth-subtitle { font-size: 0.9rem; color: #94a3b8; margin-bottom: 24px; }
+
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: #cbd5e1; }
+        
+        .input-field {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        .input-field:focus { border-color: var(--accent-blue); box-shadow: 0 0 8px rgba(56, 189, 248, 0.4); }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn-primary { background: #0284c7; color: white; }
+        .btn-primary:hover { background: #0369a1; transform: translateY(-1px); }
+        .btn-success { background: #16a34a; color: white; }
+        .btn-success:hover { background: #15803d; }
+        .btn-danger { background: #dc2626; color: white; }
+        .btn-danger:hover { background: #b91c1c; }
+
+        .toggle-link { margin-top: 16px; font-size: 0.85rem; color: var(--accent-blue); cursor: pointer; display: inline-block; }
+
+        /* --- DASHBOARD SYSTEM --- */
+        #dashboard-container { display: none; width: 1100px; grid-template-columns: 280px 1fr; gap: 24px; padding: 24px; }
+        
+        /* Sidebar layout */
+        .sidebar { padding: 24px; display: flex; flex-direction: column; justify-content: space-between; }
+        .brand-header { font-size: 1.4rem; font-weight: 700; color: white; border-bottom: 1px solid var(--glass-border); padding-bottom: 16px; }
+        .ledger-card { background: rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 20px; margin-top: 24px; border-left: 4px solid var(--accent-blue); }
+        .ledger-label { font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+        .ledger-balance { font-size: 1.8rem; font-weight: 700; margin-top: 4px; color: var(--accent-blue); }
+
+        /* Main Workspace Grid */
+        .main-workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .workspace-block { padding: 24px; display: flex; flex-direction: column; justify-content: space-between; }
+        .block-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; color: #e2e8f0; }
+
+        .system-logs {
+            grid-column: span 2;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 16px;
+            height: 160px;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            color: #34d399;
+        }
+        .log-line { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.02); padding-bottom: 2px; }
+
+        .alert-banner { display: none; padding: 10px 14px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 16px; text-align: center; font-weight: 500; }
+        .alert-err { background: rgba(248, 113, 113, 0.15); color: var(--accent-red); border: 1px solid rgba(248, 113, 113, 0.3); }
+        .alert-ok { background: rgba(74, 222, 128, 0.15); color: var(--accent-green); border: 1px solid rgba(74, 222, 128, 0.3); }
+    </style>
+</head>
+<body>
+
+    <div id="auth-container" class="glass-panel">
+        <h2 id="auth-title" class="auth-title">ApexCore Gate</h2>
+        <p id="auth-subtitle" class="auth-subtitle">Secure Gateway Validation Pipeline</p>
+        
+        <div id="auth-alert" class="alert-banner alert-err"></div>
+
+        <form id="auth-form" onsubmit="handleAuthEvent(event)">
+            <div class="input-group">
+                <label for="auth-userid">User ID Account Key</label>
+                <input type="text" id="auth-userid" class="input-field" required placeholder="Enter User ID" autocomplete="off">
+            </div>
+            <div class="input-group">
+                <label for="auth-pin">Secure Code PIN</label>
+                <input type="password" id="auth-pin" class="input-field" required pattern="[0-9]*" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="new-password">
+            </div>
+            <button type="submit" id="auth-submit-btn" class="btn btn-primary">Validate Handshake</button>
+        </form>
+        <span id="auth-toggle" class="toggle-link" onclick="toggleAuthMode()">Need system enrollment? Register here</span>
+    </div>
+
+    <div id="dashboard-container">
+        
+        <div class="sidebar glass-panel">
+            <div>
+                <div class="brand-header">ApexCore ATM</div>
+                <div class="ledger-card">
+                    <div class="ledger-label">Available Ledger</div>
+                    <div id="dash-balance" class="ledger-balance">₹0.00</div>
+                </div>
+                <div style="margin-top: 20px; font-size: 0.8rem; color: #64748b;">
+                    <div>User ID: <span id="dash-uid" style="color:white; font-weight:600;">-</span></div>
+                    <div>Routing No: <span id="dash-accno" style="color:white; font-weight:600;">-</span></div>
+                    <div>Alias: <span id="dash-alias" style="color:white; font-weight:600;">-</span></div>
+                </div>
+            </div>
+            <button class="btn btn-danger" onclick="executeExitSession()">Exit Session</button>
+        </div>
+
+        <div class="main-workspace">
+            <div id="dash-alert" class="alert-banner" style="grid-column: span 2;"></div>
+
+            <div class="workspace-block glass-panel">
+                <div class="block-title">⚡ Transaction Engine</div>
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label>Volume Amount (INR)</label>
+                    <input type="number" id="engine-amount" class="input-field" min="1" step="0.01" max="100000" placeholder="0.00">
+                </div>
+                <div style="display: flex; gap: 12px; margin-top: auto;">
+                    <button class="btn btn-success" onclick="processEngineTx('DEPOSIT')">Deposit</button>
+                    <button class="btn btn-danger" style="background:#dc2626;" onclick="processEngineTx('WITHDRAWAL')">Withdraw</button>
+                </div>
+            </div>
+
+            <div class="workspace-block glass-panel">
+                <div class="block-title">🔄 Inter-Account Transfer</div>
+                <div class="input-group">
+                    <label>Target Beneficiary User ID</label>
+                    <input type="text" id="transfer-target" class="input-field" placeholder="Recipient ID">
+                </div>
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label>Transfer Value (INR)</label>
+                    <input type="number" id="transfer-amount" class="input-field" min="1" placeholder="0.00">
+                </div>
+                <button class="btn btn-primary" onclick="executeFundTransfer()">Authorize Funds Release</button>
+            </div>
+
+            <div class="workspace-block glass-panel" style="grid-column: span 2;">
+                <div class="block-title">⚙️ Profile Settings Matrix</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div>
+                        <div class="input-group">
+                            <label>Configure New Account Nickname Alias</label>
+                            <input type="text" id="profile-nick" class="input-field" placeholder="Enter nickname">
+                        </div>
+                        <button class="btn btn-primary" style="padding:8px;" onclick="updateProfileComponent('NICKNAME')">Apply Alias</button>
+                    </div>
+                    <div>
+                        <div class="input-group">
+                            <label>Rotate 4-Digit Security Access PIN</label>
+                            <input type="password" id="profile-pin" class="input-field" maxlength="4" placeholder="Enter new PIN">
+                        </div>
+                        <button class="btn btn-primary" style="padding:8px; background:#475569;" onclick="updateProfileComponent('PIN')">Rotate Security PIN</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="system-logs" id="log-viewport">
+                <div class="log-line">// PIPELINE STANDBY: Connect Gateway Authentication to Stream Audit Trails...</div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "http://localhost:5000/api";
+        let sessionUser = null;
+        let isRegistrationMode = false;
+
+        function displayAlert(elementId, message, isSuccess = false) {
+            const el = document.getElementById(elementId);
+            el.innerText = message;
+            el.className = `alert-banner ${isSuccess ? 'alert-ok' : 'alert-err'}`;
+            el.style.display = "block";
+            setTimeout(() => el.style.display = "none", 5000);
+        }
+
+        function toggleAuthMode() {
+            isRegistrationMode = !isRegistrationMode;
+            document.getElementById("auth-title").innerText = isRegistrationMode ? "System Enrollment" : "ApexCore Gate";
+            document.getElementById("auth-subtitle").innerText = isRegistrationMode ? "Generate Dynamic Core Database Credentials" : "Secure Gateway Validation Pipeline";
+            document.getElementById("auth-submit-btn").innerText = isRegistrationMode ? "Create Dynamic Credentials" : "Validate Handshake";
+            document.getElementById("auth-toggle").innerText = isRegistrationMode ? "Already registered? Log in" : "Need system enrollment? Register here";
+        }
+
+        async function handleAuthEvent(e) {
+            e.preventDefault();
+            const userId = document.getElementById("auth-userid").value;
+            const pin = document.getElementById("auth-pin").value;
+            const endpoint = isRegistrationMode ? "/auth/register" : "/auth/login";
+
+            try {
+                const res = await fetch(`${API_BASE}${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId, pin })
+                });
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.error || "Authentication lifecycle faulted.");
+
+                if (isRegistrationMode) {
+                    displayAlert("auth-alert", "Enrollment completed! Shifting pipelines...", true);
+                    setTimeout(() => toggleAuthMode(), 1500);
+                } else {
+                    sessionUser = data.user;
+                    initializeDashboardSession();
+                }
+            } catch (err) {
+                displayAlert("auth-alert", err.message);
+            }
+        }
+
+        function initializeDashboardSession() {
+            document.getElementById("auth-container").style.display = "none";
+            document.getElementById("dashboard-container").style.display = "grid";
+            
+            document.getElementById("dash-uid").innerText = sessionUser.user_id;
+            document.getElementById("dash-accno").innerText = sessionUser.account_no;
+            document.getElementById("dash-alias").innerText = sessionUser.nickname || sessionUser.user_id;
+            document.getElementById("dash-balance").innerText = `\u20B9${parseFloat(sessionUser.balance).toFixed(2)}`;
+            
+            synchronizeLogPipeline();
+        }
+
+        async function synchronizeLogPipeline() {
+            try {
+                const res = await fetch(`${API_BASE}/transactions/${sessionUser.user_id}`);
+                const logs = await res.json();
+                const viewport = document.getElementById("log-viewport");
+                
+                if (logs.length === 0) {
+                    viewport.innerHTML = `<div class="log-line">// NO PRIOR AUDIT LEDGERS DETECTED IN DATA POOL</div>`;
+                    return;
+                }
+
+                viewport.innerHTML = logs.map(l => {
+                    const time = new Date(l.timestamp).toLocaleTimeString();
+                    const color = l.type.includes('IN') || l.type === 'DEPOSIT' ? '#4ade80' : '#f87171';
+                    return `<div class="log-line">[${time}] <span style="color:${color}; font-weight:600;">${l.type}</span> - Value: \u20B9${parseFloat(l.amount).toFixed(2)}</div>`;
+                }).join('');
+            } catch (err) {
+                console.error("Failed to read log stream profiles.");
+            }
+        }
+
+        async function processEngineTx(type) {
+            const amountField = document.getElementById("engine-amount");
+            const amount = parseFloat(amountField.value);
+
+            if (isNaN(amount) || amount <= 0) return displayAlert("dash-alert", "Please type a valid currency volume.");
+
+            try {
+                const res = await fetch(`${API_BASE}/transactions/process`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: sessionUser.user_id, type, amount })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+
+                sessionUser.balance = data.newBalance;
+                document.getElementById("dash-balance").innerText = `\u20B9${parseFloat(data.newBalance).toFixed(2)}`;
+                amountField.value = "";
+                displayAlert("dash-alert", `${type} processing state cleared completely.`, true);
+                synchronizeLogPipeline();
+            } catch (err) {
+                displayAlert("dash-alert", err.message);
+            }
+        }
+
+        async function executeFundTransfer() {
+            const targetField = document.getElementById("transfer-target");
+            const amountField = document.getElementById("transfer-amount");
+            const receiverId = targetField.value;
+            const amount = parseFloat(amountField.value);
+
+            if (!receiverId || isNaN(amount) || amount <= 0) return displayAlert("dash-alert", "Invalid distribution input targets.");
+
+            try {
+                const res = await fetch(`${API_BASE}/transactions/transfer`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ senderId: sessionUser.user_id, receiverId, amount })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+
+                sessionUser.balance = data.newBalance;
+                document.getElementById("dash-balance").innerText = `\u20B9${parseFloat(data.newBalance).toFixed(2)}`;
+                targetField.value = "";
+                amountField.value = "";
+                displayAlert("dash-alert", `Successfully wired funds to user profile [${receiverId}].`, true);
+                synchronizeLogPipeline();
+            } catch (err) {
+                displayAlert("dash-alert", err.message);
+            }
+        }
+
+        async function updateProfileComponent(mode) {
+            const payload = { userId: sessionUser.user_id };
+            let element;
+
+            if (mode === 'PIN') {
+                element = document.getElementById("profile-pin");
+                if (element.value.length !== 4) return displayAlert("dash-alert", "PIN changes must configure exactly 4 digits.");
+                payload.newPin = element.value;
+            } else {
+                element = document.getElementById("profile-nick");
+                if (!element.value.trim()) return displayAlert("dash-alert", "Alias string value cannot be left blank.");
+                payload.newNickname = element.value.trim();
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/profile/update`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+
+                if (mode === 'NICKNAME') {
+                    sessionUser.nickname = data.nickname;
+                    document.getElementById("dash-alias").innerText = data.nickname;
+                }
+                element.value = "";
+                displayAlert("dash-alert", data.message, true);
+            } catch (err) {
+                displayAlert("dash-alert", err.message);
+            }
+        }
+
+        function executeExitSession() {
+            sessionUser = null;
+            document.getElementById("auth-userid").value = "";
+            document.getElementById("auth-pin").value = "";
+            document.getElementById("dashboard-container").style.display = "none";
+            document.getElementById("auth-container").style.display = "block";
+        }
+    </script>
+</body>
+</html>
