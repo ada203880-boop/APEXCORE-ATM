@@ -27,10 +27,15 @@ db.connect(err => {
 // 1. Gateway Authentication Route
 app.post('/api/auth/login', (req, res) => {
     const { userId, pin } = req.body;
-    const query = 'SELECT user_id, balance, account_no, nickname FROM users WHERE user_id = ? AND pin = ?';
+    const query = 'SELECT user_id, balance, account_no, pin FROM users WHERE user_id = ? AND pin = ?';
+
+    console.log('[LOGIN] incoming', { userId, pin });
 
     db.query(query, [userId, pin], (err, results) => {
-        if (err) return res.status(500).json({ error: 'Internal Core Server Error.' });
+        if (err) {
+            console.error('[LOGIN] MySQL query failed:', err);
+            return res.status(500).json({ error: 'Internal Core Server Error.', details: err.message, code: err.code, sqlMessage: err.sqlMessage, sqlState: err.sqlState });
+        }
         if (results.length > 0) {
             res.status(200).json({ message: 'Login successful!', user: results[0] });
         } else {
@@ -50,9 +55,14 @@ app.post('/api/auth/register', (req, res) => {
         if (err) return res.status(500).json({ error: "Database registration lookup error." });
         if (results.length > 0) return res.status(400).json({ error: "User ID already deployed." });
 
-        const insertQuery = 'INSERT INTO users (user_id, pin, account_no, balance, nickname) VALUES (?, ?, ?, 1000.00, ?)';
-        db.query(insertQuery, [userId, pin, accountNo, userId], (insertErr) => {
-            if (insertErr) return res.status(500).json({ error: "Failed to deploy credentials." });
+        // NOTE: current DB schema for `users` is (user_id, pin, account_no, balance)
+        // There is no `nickname` column in your database.
+        const insertQuery = 'INSERT INTO users (user_id, pin, account_no, balance) VALUES (?, ?, ?, 1000.00)';
+        db.query(insertQuery, [userId, pin, accountNo], (insertErr) => {
+            if (insertErr) {
+                console.error('[REGISTER] insert failed:', insertErr);
+                return res.status(500).json({ error: "Failed to deploy credentials.", details: insertErr.message });
+            }
             res.status(201).json({ message: "System enrollment complete!" });
         });
     });
